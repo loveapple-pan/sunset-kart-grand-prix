@@ -1,0 +1,84 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunset Kart Grand Prix</title>
+<style>body{margin:0;background:#1a1033;color:#fff;font-family:system-ui;text-align:center}canvas{max-width:100vw;height:auto;background:#87ceeb}button{font-size:18px;padding:10px 22px;border-radius:12px;border:0;background:#ffcf3f;cursor:pointer}.touch{display:flex;justify-content:space-between;padding:8px}.touch button{width:22vw;height:64px;font-size:26px}</style></head>
+<body><h2>🏎️ Sunset Kart Grand Prix</h2><p>Arrow keys / WASD drive · Shift boost · Space use item · 3 laps vs 7 rivals</p>
+<canvas id="c" width="960" height="540"></canvas><br><button id="start">Start Race</button>
+<div class="touch"><button id="L">◀</button><button id="U">▲</button><button id="D">▼</button><button id="R">▶</button></div>
+<script>
+const cv=document.getElementById('c'),x=cv.getContext('2d');
+let keys={},running=false,t=0,lap=1,pos=8,item=null,boost=0,spin=0;
+let p={z:0,off:0,speed:0},rivals=[];
+const items=['🍄 Boost','⭐ Star','🍌 Banana','🐢 Shell'];
+function reset(){p={z:0,off:0,speed:0};lap=1;t=0;item=null;boost=0;spin=0;
+ rivals=Array.from({length:7},(_,i)=>({z:200+i*160,off:(i%3-1)*.5,speed:118+Math.random()*22,c:['#e33','#36c','#3a3','#c3c','#fa0','#0cc','#fff'][i]}));}
+reset();
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=1;if(e.key===' '&&item)useItem();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+for(const[id,k]of[['L','arrowleft'],['R','arrowright'],['U','arrowup'],['D','arrowdown']]){
+ const b=document.getElementById(id);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=()=>keys[k]=0;}
+function useItem(){if(item.includes('Boost')||item.includes('Star'))boost=180;item=null;beep(880);}
+let AC;function beep(f){try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.05;o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+.15);}catch(e){}}
+document.getElementById('start').onclick=()=>{reset();running=true;beep(660);};
+const curve=z=>Math.sin(z/900)*1.4+Math.sin(z/370)*.5;
+function draw(){
+ // sky sunset
+ const g=x.createLinearGradient(0,0,0,300);g.addColorStop(0,'#2b1b5e');g.addColorStop(.7,'#ff7e47');g.addColorStop(1,'#ffd166');
+ x.fillStyle=g;x.fillRect(0,0,960,300);
+ x.fillStyle='#ffe9a8';x.beginPath();x.arc(480,250,55,0,7);x.fill();
+ x.fillStyle='#3a2a6e';for(let i=0;i<8;i++){const h=60+((i*47)%70);x.fillRect(i*130-((p.z/4)%130),300-h,90,h);}
+ // road segments
+ for(let i=24;i>=0;i--){const z=p.z+i*60,sc=1/(1+i*.22),y=540-i*i*1.05,w=520*sc+40;
+  const cx=480+(curve(z)-curve(p.z))*160*sc-p.off*220*sc;
+  x.fillStyle=i%2?'#2e8b57':'#35a065';x.fillRect(0,y-30,960,32);
+  x.fillStyle=i%2?'#555':'#606060';x.beginPath();x.moveTo(cx-w,y);x.lineTo(cx+w,y);x.lineTo(cx+w*.92,y-30);x.lineTo(cx-w*.92,y-30);x.fill();
+  x.fillStyle=i%2?'#fff':'#e33';x.fillRect(cx-w-14*sc,y-30,14*sc,30);x.fillRect(cx+w,y-30,14*sc,30);
+  if(i%2===0){x.fillStyle='#fff';x.fillRect(cx-4*sc,y-28,8*sc,24);}
+  // item boxes
+  if(Math.floor(z/600)%3===0&&i>2&&i<20){x.font=`${34*sc+8}px serif`;x.fillText('❓',cx-14*sc,y-46*sc);}
+ }
+ // rivals
+ for(const r of rivals){const dz=r.z-p.z;if(dz>0&&dz<1400){const sc=900/(dz+180),y=540-dz*.24,cx=480+(curve(r.z)-curve(p.z))*120*sc/4+(r.off-p.off)*180*sc/4;
+  x.fillStyle=r.c;x.fillRect(cx-26*sc/4,y-22*sc/4,52*sc/4,22*sc/4);
+  x.fillStyle='#222';x.fillRect(cx-30*sc/4,y-8*sc/4,12*sc/4,12*sc/4);x.fillRect(cx+18*sc/4,y-8*sc/4,12*sc/4,12*sc/4);
+  x.fillStyle='#ffd9b3';x.beginPath();x.arc(cx,y-30*sc/4,10*sc/4,0,7);x.fill();}}
+ // player kart
+ const px=480,py=492;x.save();x.translate(px,py);if(spin>0)x.rotate(Math.sin(t*20)*.5);
+ x.fillStyle='#e63946';x.fillRect(-52,-26,104,34);x.fillStyle='#c1121f';x.fillRect(-34,-48,68,26);
+ x.fillStyle='#222';x.fillRect(-62,-6,20,20);x.fillRect(42,-6,20,20);
+ x.fillStyle='#ffd9b3';x.beginPath();x.arc(0,-62,17,0,7);x.fill();
+ x.fillStyle='#ffcf3f';x.fillRect(-17,-80,34,12);
+ if(boost>0){x.font='30px serif';x.fillText('🔥',-66,4);x.fillText('🔥',40,4);}
+ x.restore();
+ // HUD
+ x.fillStyle='rgba(0,0,0,.45)';x.fillRect(12,12,300,96);
+ x.fillStyle='#fff';x.font='bold 24px system-ui';x.textAlign='left';
+ x.fillText(`LAP ${Math.min(lap,3)}/3   POS ${pos}/8`,24,44);
+ x.font='20px system-ui';x.fillText(`TIME ${t.toFixed(1)}s  ${Math.round(p.speed)} km/h`,24,74);
+ x.fillText(`ITEM ${item||'—'}`,24,100);
+ // minimap
+ x.strokeStyle='#fff';x.lineWidth=5;x.beginPath();
+ for(let i=0;i<=60;i++){const a=i/60*Math.PI*2,mx=858+Math.cos(a)*72,my=92+Math.sin(a)*58;i?x.lineTo(mx,my):x.moveTo(mx,my);}x.stroke();
+ const a=(p.z%6000)/6000*Math.PI*2;x.fillStyle='#ffcf3f';x.beginPath();x.arc(858+Math.cos(a)*72,92+Math.sin(a)*58,7,0,7);x.fill();
+ if(!running){x.fillStyle='rgba(0,0,0,.55)';x.fillRect(0,180,960,150);x.fillStyle='#fff';x.font='bold 44px system-ui';x.textAlign='center';
+  x.fillText(lap>3?`🏁 Finished P${pos}!`:'Sunset Kart Grand Prix',480,245);x.font='22px system-ui';x.fillText('Press Start Race · beat 7 rivals over 3 laps',480,285);}
+ requestAnimationFrame(draw);
+}
+setInterval(()=>{if(!running)return;t+=1/30;
+ const up=keys.arrowup||keys.w,dn=keys.arrowdown||keys.s;
+ p.speed+=up?2.2:dn?-3:-.7;if(keys.shift&&boost<=0&&p.speed>60)boost=Math.max(boost,30);
+ if(boost>0){p.speed+=1.6;boost--;}
+ p.speed=Math.max(0,Math.min(210,p.speed));
+ if(keys.arrowleft||keys.a)p.off-=.035*(p.speed/120);
+ if(keys.arrowright||keys.d)p.off+=.035*(p.speed/120);
+ p.off-=curve(p.z)*.004*(p.speed/120);
+ if(Math.abs(p.off)>1){p.speed*=.985;p.off=Math.sign(p.off)*Math.min(1.25,Math.abs(p.off));}
+ p.z+=p.speed/3.6;
+ if(p.z>=6000){p.z-=6000;lap++;beep(990);if(lap>3){running=false;}}
+ if(!item&&Math.floor(p.z/600)%3===0&&Math.abs(p.off)<.3&&Math.random()<.02){item=items[Math.floor(Math.random()*4)];beep(1320);}
+ for(const r of rivals){r.z+=r.speed/3.6;r.off+=Math.sin(t+r.z/500)*.002;
+  if(Math.abs(r.z-p.z)<40&&Math.abs(r.off-p.off)<.25&&spin<=0){spin=45;p.speed*=.45;beep(220);}}
+ if(spin>0)spin--;
+ pos=1+rivals.filter(r=>r.z+(lap-1)*0>p.z).length;
+},33);
+draw();
+</script></body></html>
